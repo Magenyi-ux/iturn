@@ -3,6 +3,27 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { Measurements, StyleConcept, PhysicalCharacteristics, ViewAngle, DisplayMode, Fabric } from "../types";
 
 /**
+ * Utility to sanitize user-controlled strings for inclusion in AI prompts.
+ * Truncates to 2000 characters and escapes backslashes and double quotes.
+ */
+export const sanitizePromptInput = (input: string): string => {
+  if (!input) return "";
+  return input.slice(0, 2000).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+};
+
+/**
+ * Lazy-initialized singleton instance of the Gemini AI client.
+ * This prevents initialization errors on load if the API key is not yet available.
+ */
+let genAIInstance: GoogleGenAI | null = null;
+const getGenAI = () => {
+  if (!genAIInstance) {
+    genAIInstance = new GoogleGenAI(import.meta.env.VITE_GEMINI_API_KEY || "");
+  }
+  return genAIInstance;
+};
+
+/**
  * Custom error class to provide descriptive feedback to the atelier interface.
  * Helps distinguish between network issues, AI safety blocks, and quota limits.
  */
@@ -74,11 +95,11 @@ const extractBase64 = (url: string) => url.split(',')[1];
  */
 export const generateDesignDNA = async (frontViewImage: string, style: StyleConcept): Promise<string> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = getGenAI();
     const img = await standardizeImage(frontViewImage, 768);
-    const response = await ai.models.generateContent({
-      model: 'gemini-1.5-pro',
-      contents: {
+    const response = await ai.getGenerativeModel({ model: 'gemini-1.5-pro' }).generateContent({
+      contents: [{
+        role: 'user',
         parts: [
           { inlineData: { mimeType: 'image/jpeg', data: extractBase64(img) } },
           { text: `SYSTEM: TECHNICAL BLUEPRINT EXTRACTION (SECRET FILE GEN):
@@ -91,52 +112,60 @@ export const generateDesignDNA = async (frontViewImage: string, style: StyleConc
           4. HARDWARE LOG: Detailed count, shape, and material of buttons, zippers, and rivets.
           5. SEAM ARCHITECTURE: Placement of darts, top-stitching, and panel joins.
 
-USER INSTRUCTIONS: Extract Design DNA for "${style.title}".` }
+USER INSTRUCTIONS: Extract Design DNA for "${sanitizePromptInput(style.title)}".` }
         ]
-      }
+      }]
     });
 
-    if (!response.text) {
+    const text = response.response.text();
+    if (!text) {
       throw new CoutureError("Design DNA generation failed.", "MODEL_EMPTY");
     }
 
-    return response.text;
+    return text;
   });
 };
 
 export const searchInspiration = async (query: string): Promise<{ text: string, links: { title: string, uri: string }[] }> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
-    const response = await ai.models.generateContent({
+    const ai = getGenAI();
+    const response = await ai.getGenerativeModel({
       model: 'gemini-1.5-flash',
-      contents: `SYSTEM: Search for high-end fashion design related to the user query. Provide a deep aesthetic synthesis.
+      tools: [{ googleSearch: {} }]
+    } as any).generateContent({
+      contents: [{
+        role: 'user',
+        parts: [{ text: `SYSTEM: Search for high-end fashion design related to the user query. Provide a deep aesthetic synthesis.
 
-USER INSTRUCTIONS: Query: "${query}"`,
-      config: {
-        tools: [{ googleSearch: {} }]
-      }
+USER INSTRUCTIONS: Query: "${sanitizePromptInput(query)}"` }]
+      }]
     });
-    const links = response.candidates?.[0]?.groundingMetadata?.groundingChunks
+
+    const res = response.response;
+    const links = res.candidates?.[0]?.groundingMetadata?.groundingChunks
       ?.filter(chunk => chunk.web)
       ?.map(chunk => ({ title: chunk.web!.title, uri: chunk.web!.uri })) || [];
-    return { text: response.text || "", links };
+    return { text: res.text() || "", links };
   });
 };
 
 export const generateMoodImages = async (description: string): Promise<string[]> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = getGenAI();
     const aspects: ("1:1" | "3:4" | "4:3")[] = ["3:4", "1:1", "4:3", "3:4"];
     const results: string[] = [];
+    const model = ai.getGenerativeModel({ model: 'gemini-1.5-flash' });
     for (const aspect of aspects) {
-      const response = await ai.models.generateContent({
-        model: 'gemini-1.5-flash',
-        contents: `SYSTEM: A high-fashion mood board image. Studio lighting, hyper-realistic.
+      const response = await model.generateContent({
+        contents: [{
+          role: 'user',
+          parts: [{ text: `SYSTEM: A high-fashion mood board image. Studio lighting, hyper-realistic.
 
-USER INSTRUCTIONS: Theme: "${description}". Aspect ratio: ${aspect}.`,
-        config: { imageConfig: { aspectRatio: aspect } }
+USER INSTRUCTIONS: Theme: "${sanitizePromptInput(description)}". Aspect ratio: ${aspect}.` }]
+        }],
+        generationConfig: { imageConfig: { aspectRatio: aspect } } as any
       });
-      const part = response.candidates?.[0]?.content?.parts.find(p => p.inlineData);
+      const part = response.response.candidates?.[0]?.content?.parts.find(p => p.inlineData);
       if (part) results.push(`data:image/png;base64,${part.inlineData.data}`);
     }
     return results;
@@ -145,24 +174,24 @@ USER INSTRUCTIONS: Theme: "${description}". Aspect ratio: ${aspect}.`,
 
 export const refineDesign = async (baseImage: string, sketchOverlay: string, instructions: string): Promise<string | null> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = getGenAI();
     const base = await standardizeImage(baseImage, 512);
     const sketch = await standardizeImage(sketchOverlay, 512);
-    const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
-      contents: {
+    const response = await ai.getGenerativeModel({ model: 'gemini-1.5-flash' }).generateContent({
+      contents: [{
+        role: 'user',
         parts: [
           { inlineData: { mimeType: 'image/jpeg', data: extractBase64(base) } },
           { inlineData: { mimeType: 'image/jpeg', data: extractBase64(sketch) } },
           { text: `SYSTEM: Refine the garment shown in the images. Output editorial photography.
 
-USER INSTRUCTIONS: ${instructions}` }
+USER INSTRUCTIONS: ${sanitizePromptInput(instructions)}` }
         ]
-      },
-      config: { imageConfig: { aspectRatio: "3:4" } }
+      }],
+      generationConfig: { imageConfig: { aspectRatio: "3:4" } } as any
     });
 
-    const candidate = response.candidates?.[0];
+    const candidate = response.response.candidates?.[0];
     if (candidate?.finishReason === 'SAFETY') {
       throw new CoutureError("Iteration Blocked.", "SAFETY_BLOCK");
     }
@@ -178,45 +207,47 @@ USER INSTRUCTIONS: ${instructions}` }
 
 export const generatePattern = async (style: StyleConcept, measurements: Measurements): Promise<string> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
-    const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
-      contents: `SYSTEM: Create a professional technical pattern description based on provided style and measurements.
+    const ai = getGenAI();
+    const response = await ai.getGenerativeModel({ model: 'gemini-1.5-flash' }).generateContent({
+      contents: [{
+        role: 'user',
+        parts: [{ text: `SYSTEM: Create a professional technical pattern description based on provided style and measurements.
 
-USER INSTRUCTIONS: Style: "${style.title}". Measurements: ${JSON.stringify(measurements)}.`
+USER INSTRUCTIONS: Style: "${sanitizePromptInput(style.title)}". Measurements: ${JSON.stringify(measurements)}.` }]
+      }]
     });
-    return response.text || "Pattern generation error.";
+    return response.response.text() || "Pattern generation error.";
   });
 };
 
 export const analyzeFabric = async (imageUrl: string): Promise<string> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = getGenAI();
     const img = await standardizeImage(imageUrl, 512);
-    const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
-      contents: {
+    const response = await ai.getGenerativeModel({ model: 'gemini-1.5-flash' }).generateContent({
+      contents: [{
+        role: 'user',
         parts: [
           { inlineData: { mimeType: 'image/jpeg', data: extractBase64(img) } },
           { text: "SYSTEM: Analyze this luxury fabric swatch. Describe weave, drape, and recommended couture uses.\n\nUSER INSTRUCTIONS: Provide the analysis for the attached image." }
         ]
-      }
+      }]
     });
-    return response.text || "Analysis unavailable.";
+    return response.response.text() || "Analysis unavailable.";
   });
 };
 
 export const predictMeasurements = async (photos: Record<string, string>) => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = getGenAI();
     const p = {
       front: await standardizeImage(photos.front),
       side: await standardizeImage(photos.side),
       back: await standardizeImage(photos.back),
     };
-    const response = await ai.models.generateContent({
-      model: 'gemini-1.5-pro',
-      contents: {
+    const response = await ai.getGenerativeModel({ model: 'gemini-1.5-pro' }).generateContent({
+      contents: [{
+        role: 'user',
         parts: [
           { text: `SYSTEM: ANATOMIC TAILORING SYNTHESIS:
           Analyze these three silhouette captures (Front, Side, Back) to extract a complete set of bespoke tailoring measurements.
@@ -231,8 +262,8 @@ USER INSTRUCTIONS: Extract measurements from the attached front, side, and back 
           { inlineData: { mimeType: 'image/jpeg', data: extractBase64(p.side) } },
           { inlineData: { mimeType: 'image/jpeg', data: extractBase64(p.back) } },
         ]
-      },
-      config: {
+      }],
+      generationConfig: {
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -255,25 +286,25 @@ USER INSTRUCTIONS: Extract measurements from the attached front, side, and back 
         }
       }
     });
-    return JSON.parse(response.text || '{}');
+    return JSON.parse(response.response.text() || '{}');
   });
 };
 
 export const generateStyles = async (measurements: Measurements, photos: Record<string, string>, suggestion: string = "") => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = getGenAI();
     const img = await standardizeImage(photos.front, 512);
-    const response = await ai.models.generateContent({
-      model: 'gemini-1.5-pro',
-      contents: {
+    const response = await ai.getGenerativeModel({ model: 'gemini-1.5-pro' }).generateContent({
+      contents: [{
+        role: 'user',
         parts: [
           { inlineData: { mimeType: 'image/jpeg', data: extractBase64(img) } },
           { text: `SYSTEM: Create 30 visionary couture concepts. Proportions: ${JSON.stringify(measurements)}.
 
-USER INSTRUCTIONS: Suggestion: "${suggestion}". Generate concepts based on the provided photo and proportions.` }
+USER INSTRUCTIONS: Suggestion: "${sanitizePromptInput(suggestion)}". Generate concepts based on the provided photo and proportions.` }
         ]
-      },
-      config: {
+      }],
+      generationConfig: {
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.ARRAY,
@@ -288,7 +319,7 @@ USER INSTRUCTIONS: Suggestion: "${suggestion}". Generate concepts based on the p
         }
       }
     });
-    return JSON.parse(response.text || '[]');
+    return JSON.parse(response.response.text() || '[]');
   });
 };
 
@@ -303,7 +334,7 @@ export const generateStyleImage = async (
   designDNA?: string
 ) => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = getGenAI();
     const personRef = await standardizeImage(userPhotoRef, 768);
     
     const parts: any[] = [
@@ -319,16 +350,15 @@ export const generateStyleImage = async (
 
     const prompt = `SYSTEM: Hyper-realistic 8k fashion photography. Mode: ${mode}. Studio lighting. ${architecturalDirective}
 
-USER INSTRUCTIONS: View: ${angle}. Style: "${style.title}".`;
+USER INSTRUCTIONS: View: ${angle}. Style: "${sanitizePromptInput(style.title)}".`;
     parts.push({ text: prompt });
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-1.5-pro',
-      contents: { parts },
-      config: { imageConfig: { aspectRatio: "3:4" } }
+    const response = await ai.getGenerativeModel({ model: 'gemini-1.5-pro' }).generateContent({
+      contents: [{ role: 'user', parts }],
+      generationConfig: { imageConfig: { aspectRatio: "3:4" } } as any
     });
 
-    const part = response.candidates?.[0]?.content?.parts.find(p => p.inlineData);
+    const part = response.response.candidates?.[0]?.content?.parts.find(p => p.inlineData);
     if (!part) throw new CoutureError("Render Failure", "RENDER_FAILURE");
 
     return `data:image/png;base64,${part.inlineData.data}`;
