@@ -2,6 +2,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { GoogleGenAI, LiveServerMessage, Modality, Blob } from '@google/genai';
 import { StyleConcept, Order } from '../types';
+import { sanitizePromptInput } from '../services/gemini';
 import { Mic, MicOff, PhoneOff, Video as VideoIcon, Zap, ShieldCheck, Activity, ChevronRight, Crown } from 'lucide-react';
 
 interface LiveWorkshopProps {
@@ -114,6 +115,9 @@ const LiveWorkshop: React.FC<LiveWorkshopProps> = ({ concepts, orders }) => {
         videoRef.current.srcObject = stream;
       }
 
+      const sanitizedTitle = sanitizePromptInput(activeStyle.title);
+      const sanitizedSteps = activeStyle.steps.map(step => sanitizePromptInput(step)).join('; ');
+
       const sessionPromise = ai.live.connect({
         model: 'gemini-1.5-flash',
         config: {
@@ -124,8 +128,8 @@ const LiveWorkshop: React.FC<LiveWorkshopProps> = ({ concepts, orders }) => {
             voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } },
           },
           systemInstruction: `SYSTEM: You are the "Master Tutor" on a live video call with a tailor.
-          Active Style: "${activeStyle.title}".
-          Technical Construction Steps: ${activeStyle.steps.join('; ')}.
+          Active Style: "${sanitizedTitle}".
+          Technical Construction Steps: ${sanitizedSteps}.
           
           MISSION:
           - Provide hands-free guidance for the current construction phase.
