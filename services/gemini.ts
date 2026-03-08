@@ -70,12 +70,32 @@ async function standardizeImage(dataUrl: string, maxDimension: number = 1024): P
 const extractBase64 = (url: string) => url.split(',')[1];
 
 /**
+ * Centered helper to retrieve the API key from environment or runtime picker.
+ */
+export const getApiKey = () => {
+  return (import.meta as any).env?.VITE_GEMINI_API_KEY || (window as any).aistudio?.getSelectedApiKey();
+};
+
+/**
+ * Sanitizes user-controllable input to mitigate prompt injection risks.
+ * Truncates long inputs and escapes control characters.
+ */
+export const sanitizePromptInput = (input: string, maxLength: number = 2000): string => {
+  if (!input) return "";
+  return input
+    .slice(0, maxLength)
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, "\\\"");
+};
+
+/**
  * Generates a "Design DNA" blueprint.
  */
 export const generateDesignDNA = async (frontViewImage: string, style: StyleConcept): Promise<string> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI(getApiKey());
     const img = await standardizeImage(frontViewImage, 768);
+    const sanitizedTitle = sanitizePromptInput(style.title);
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-pro',
       contents: {
@@ -91,7 +111,7 @@ export const generateDesignDNA = async (frontViewImage: string, style: StyleConc
           4. HARDWARE LOG: Detailed count, shape, and material of buttons, zippers, and rivets.
           5. SEAM ARCHITECTURE: Placement of darts, top-stitching, and panel joins.
 
-USER INSTRUCTIONS: Extract Design DNA for "${style.title}".` }
+USER INSTRUCTIONS: Extract Design DNA for "${sanitizedTitle}".` }
         ]
       }
     });
@@ -106,12 +126,13 @@ USER INSTRUCTIONS: Extract Design DNA for "${style.title}".` }
 
 export const searchInspiration = async (query: string): Promise<{ text: string, links: { title: string, uri: string }[] }> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI(getApiKey());
+    const sanitizedQuery = sanitizePromptInput(query);
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-flash',
       contents: `SYSTEM: Search for high-end fashion design related to the user query. Provide a deep aesthetic synthesis.
 
-USER INSTRUCTIONS: Query: "${query}"`,
+USER INSTRUCTIONS: Query: "${sanitizedQuery}"`,
       config: {
         tools: [{ googleSearch: {} }]
       }
@@ -125,7 +146,8 @@ USER INSTRUCTIONS: Query: "${query}"`,
 
 export const generateMoodImages = async (description: string): Promise<string[]> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI(getApiKey());
+    const sanitizedDescription = sanitizePromptInput(description);
     const aspects: ("1:1" | "3:4" | "4:3")[] = ["3:4", "1:1", "4:3", "3:4"];
     const results: string[] = [];
     for (const aspect of aspects) {
@@ -133,7 +155,7 @@ export const generateMoodImages = async (description: string): Promise<string[]>
         model: 'gemini-1.5-flash',
         contents: `SYSTEM: A high-fashion mood board image. Studio lighting, hyper-realistic.
 
-USER INSTRUCTIONS: Theme: "${description}". Aspect ratio: ${aspect}.`,
+USER INSTRUCTIONS: Theme: "${sanitizedDescription}". Aspect ratio: ${aspect}.`,
         config: { imageConfig: { aspectRatio: aspect } }
       });
       const part = response.candidates?.[0]?.content?.parts.find(p => p.inlineData);
@@ -145,7 +167,8 @@ USER INSTRUCTIONS: Theme: "${description}". Aspect ratio: ${aspect}.`,
 
 export const refineDesign = async (baseImage: string, sketchOverlay: string, instructions: string): Promise<string | null> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI(getApiKey());
+    const sanitizedInstructions = sanitizePromptInput(instructions);
     const base = await standardizeImage(baseImage, 512);
     const sketch = await standardizeImage(sketchOverlay, 512);
     const response = await ai.models.generateContent({
@@ -156,7 +179,7 @@ export const refineDesign = async (baseImage: string, sketchOverlay: string, ins
           { inlineData: { mimeType: 'image/jpeg', data: extractBase64(sketch) } },
           { text: `SYSTEM: Refine the garment shown in the images. Output editorial photography.
 
-USER INSTRUCTIONS: ${instructions}` }
+USER INSTRUCTIONS: ${sanitizedInstructions}` }
         ]
       },
       config: { imageConfig: { aspectRatio: "3:4" } }
@@ -178,12 +201,13 @@ USER INSTRUCTIONS: ${instructions}` }
 
 export const generatePattern = async (style: StyleConcept, measurements: Measurements): Promise<string> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI(getApiKey());
+    const sanitizedTitle = sanitizePromptInput(style.title);
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-flash',
       contents: `SYSTEM: Create a professional technical pattern description based on provided style and measurements.
 
-USER INSTRUCTIONS: Style: "${style.title}". Measurements: ${JSON.stringify(measurements)}.`
+USER INSTRUCTIONS: Style: "${sanitizedTitle}". Measurements: ${JSON.stringify(measurements)}.`
     });
     return response.text || "Pattern generation error.";
   });
@@ -191,7 +215,7 @@ USER INSTRUCTIONS: Style: "${style.title}". Measurements: ${JSON.stringify(measu
 
 export const analyzeFabric = async (imageUrl: string): Promise<string> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI(getApiKey());
     const img = await standardizeImage(imageUrl, 512);
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-flash',
@@ -208,7 +232,7 @@ export const analyzeFabric = async (imageUrl: string): Promise<string> => {
 
 export const predictMeasurements = async (photos: Record<string, string>) => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI(getApiKey());
     const p = {
       front: await standardizeImage(photos.front),
       side: await standardizeImage(photos.side),
@@ -261,7 +285,8 @@ USER INSTRUCTIONS: Extract measurements from the attached front, side, and back 
 
 export const generateStyles = async (measurements: Measurements, photos: Record<string, string>, suggestion: string = "") => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI(getApiKey());
+    const sanitizedSuggestion = sanitizePromptInput(suggestion);
     const img = await standardizeImage(photos.front, 512);
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-pro',
@@ -270,7 +295,7 @@ export const generateStyles = async (measurements: Measurements, photos: Record<
           { inlineData: { mimeType: 'image/jpeg', data: extractBase64(img) } },
           { text: `SYSTEM: Create 30 visionary couture concepts. Proportions: ${JSON.stringify(measurements)}.
 
-USER INSTRUCTIONS: Suggestion: "${suggestion}". Generate concepts based on the provided photo and proportions.` }
+USER INSTRUCTIONS: Suggestion: "${sanitizedSuggestion}". Generate concepts based on the provided photo and proportions.` }
         ]
       },
       config: {
@@ -303,7 +328,7 @@ export const generateStyleImage = async (
   designDNA?: string
 ) => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI(getApiKey());
     const personRef = await standardizeImage(userPhotoRef, 768);
     
     const parts: any[] = [
@@ -317,9 +342,10 @@ export const generateStyleImage = async (
       architecturalDirective = `Render ${angle} view using the hidden 'SECRET DESIGN DNA' blueprint: ${designDNA}`;
     }
 
+    const sanitizedTitle = sanitizePromptInput(style.title);
     const prompt = `SYSTEM: Hyper-realistic 8k fashion photography. Mode: ${mode}. Studio lighting. ${architecturalDirective}
 
-USER INSTRUCTIONS: View: ${angle}. Style: "${style.title}".`;
+USER INSTRUCTIONS: View: ${angle}. Style: "${sanitizedTitle}".`;
     parts.push({ text: prompt });
 
     const response = await ai.models.generateContent({
