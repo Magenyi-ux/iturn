@@ -69,12 +69,16 @@ async function standardizeImage(dataUrl: string, maxDimension: number = 1024): P
 
 const extractBase64 = (url: string) => url.split(',')[1];
 
+const getApiKey = () => {
+  return import.meta.env.VITE_GEMINI_API_KEY || (window as any).aistudio?.getApiKey?.() || "";
+};
+
 /**
  * Generates a "Design DNA" blueprint.
  */
 export const generateDesignDNA = async (frontViewImage: string, style: StyleConcept): Promise<string> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const img = await standardizeImage(frontViewImage, 768);
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-pro',
@@ -106,7 +110,7 @@ USER INSTRUCTIONS: Extract Design DNA for "${style.title}".` }
 
 export const searchInspiration = async (query: string): Promise<{ text: string, links: { title: string, uri: string }[] }> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-flash',
       contents: `SYSTEM: Search for high-end fashion design related to the user query. Provide a deep aesthetic synthesis.
@@ -125,7 +129,7 @@ USER INSTRUCTIONS: Query: "${query}"`,
 
 export const generateMoodImages = async (description: string): Promise<string[]> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const aspects: ("1:1" | "3:4" | "4:3")[] = ["3:4", "1:1", "4:3", "3:4"];
     const results: string[] = [];
     for (const aspect of aspects) {
@@ -145,7 +149,7 @@ USER INSTRUCTIONS: Theme: "${description}". Aspect ratio: ${aspect}.`,
 
 export const refineDesign = async (baseImage: string, sketchOverlay: string, instructions: string): Promise<string | null> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const base = await standardizeImage(baseImage, 512);
     const sketch = await standardizeImage(sketchOverlay, 512);
     const response = await ai.models.generateContent({
@@ -176,9 +180,63 @@ USER INSTRUCTIONS: ${instructions}` }
   });
 };
 
+/**
+ * NVIDIA AI (Llama 3) Integration
+ * Security Note: VITE_NVIDIA_API_KEY must be set in .env or the environment
+ */
+const NVIDIA_API_KEY = import.meta.env.VITE_NVIDIA_API_KEY || "";
+const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+
+export const chatWithNvidia = async (content: string): Promise<string> => {
+  try {
+    const response = await fetch(NVIDIA_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${NVIDIA_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: "meta/llama3-8b-instruct",
+        messages: [{ role: "user", content }],
+        temperature: 0.7,
+        max_tokens: 1024
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`NVIDIA API error: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.choices[0].message.content;
+  } catch (error: any) {
+    console.error("NVIDIA Chat Error:", error);
+    throw new CoutureError(error.message || "Imperial Link Failed", "NETWORK_ERROR");
+  }
+};
+
+/**
+ * Utility: Decode Base64 string
+ */
+export const decode = (data: string): string => {
+  try {
+    return atob(data);
+  } catch (e) {
+    console.error("Decode failed:", e);
+    return data;
+  }
+};
+
+/**
+ * Utility: Revert (Reverse) a string
+ */
+export const revert = (data: string): string => {
+  return data.split('').reverse().join('');
+};
+
 export const generatePattern = async (style: StyleConcept, measurements: Measurements): Promise<string> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-flash',
       contents: `SYSTEM: Create a professional technical pattern description based on provided style and measurements.
@@ -191,7 +249,7 @@ USER INSTRUCTIONS: Style: "${style.title}". Measurements: ${JSON.stringify(measu
 
 export const analyzeFabric = async (imageUrl: string): Promise<string> => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const img = await standardizeImage(imageUrl, 512);
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-flash',
@@ -208,7 +266,7 @@ export const analyzeFabric = async (imageUrl: string): Promise<string> => {
 
 export const predictMeasurements = async (photos: Record<string, string>) => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const p = {
       front: await standardizeImage(photos.front),
       side: await standardizeImage(photos.side),
@@ -261,7 +319,7 @@ USER INSTRUCTIONS: Extract measurements from the attached front, side, and back 
 
 export const generateStyles = async (measurements: Measurements, photos: Record<string, string>, suggestion: string = "") => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const img = await standardizeImage(photos.front, 512);
     const response = await ai.models.generateContent({
       model: 'gemini-1.5-pro',
@@ -303,7 +361,7 @@ export const generateStyleImage = async (
   designDNA?: string
 ) => {
   return withRetry(async () => {
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const personRef = await standardizeImage(userPhotoRef, 768);
     
     const parts: any[] = [

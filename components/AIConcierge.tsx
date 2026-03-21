@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
-import { Sparkles, X, MessageSquare, Send, Crown, Bot } from 'lucide-react';
+import { Sparkles, X, MessageSquare, Send, Crown, Bot, Loader2 } from 'lucide-react';
+import { chatWithNvidia, decode, revert } from '../services/gemini';
 
 const AIConcierge: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -8,18 +9,41 @@ const AIConcierge: React.FC = () => {
     { role: 'ai', text: "Greetings, Master Tailor. I am your Imperial Concierge. How may I assist your craft today?" }
   ]);
   const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSend = () => {
-    if (!input.trim()) return;
-    setMessages([...messages, { role: 'user', text: input }]);
+  const handleSend = async () => {
+    if (!input.trim() || isLoading) return;
+
+    const userMessage = input.trim();
+    setMessages(prev => [...prev, { role: 'user', text: userMessage }]);
     setInput('');
-    // Simulate AI response
-    setTimeout(() => {
+
+    // Handle special utility commands
+    if (userMessage.startsWith('/decode ')) {
+      const data = userMessage.slice(8);
+      setMessages(prev => [...prev, { role: 'ai', text: "Decoded Result: " + decode(data) }]);
+      return;
+    }
+
+    if (userMessage.startsWith('/reverse ')) {
+      const data = userMessage.slice(9);
+      setMessages(prev => [...prev, { role: 'ai', text: "Reversed Result: " + revert(data) }]);
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await chatWithNvidia(userMessage);
+      setMessages(prev => [...prev, { role: 'ai', text: response }]);
+    } catch (error) {
       setMessages(prev => [...prev, {
         role: 'ai',
-        text: "An excellent inquiry. For such a silhouette, I recommend a structured silk-wool blend with a high thread count to maintain the royal drape."
+        text: "I apologize, Master Tailor. The Imperial Link is momentarily unstable. Please try again."
       }]);
-    }, 1000);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -66,6 +90,14 @@ const AIConcierge: React.FC = () => {
                 </div>
               </div>
             ))}
+            {isLoading && (
+              <div className="flex justify-start">
+                <div className="bg-[var(--color-background)] text-[var(--color-primary)] p-5 rounded-3xl rounded-tl-none border border-[var(--color-primary)]/5 flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--color-secondary)]" />
+                  <span className="text-xs font-serif italic">Synthesizing...</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Input */}
@@ -75,15 +107,21 @@ const AIConcierge: React.FC = () => {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-                placeholder="Consult the oracle..."
-                className="w-full bg-[var(--color-surface)] border border-[var(--color-primary)]/10 rounded-2xl py-4 pl-6 pr-14 text-sm focus:outline-none focus:border-[var(--color-secondary)] transition-all shadow-inner"
+                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                placeholder={isLoading ? "Imperial synthesis in progress..." : "Consult the oracle..."}
+                disabled={isLoading}
+                className="w-full bg-[var(--color-surface)] border border-[var(--color-primary)]/10 rounded-2xl py-4 pl-6 pr-14 text-sm focus:outline-none focus:border-[var(--color-secondary)] transition-all shadow-inner disabled:opacity-50"
               />
               <button
                 onClick={handleSend}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-3 bg-[var(--color-primary)] text-white rounded-xl hover:bg-[var(--color-accent)] transition-all shadow-lg"
+                disabled={isLoading || !input.trim()}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-3 bg-[var(--color-primary)] text-white rounded-xl hover:bg-[var(--color-accent)] transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Send className="w-4 h-4 text-[var(--color-secondary)]" />
+                {isLoading ? (
+                  <Loader2 className="w-4 h-4 text-[var(--color-secondary)] animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4 text-[var(--color-secondary)]" />
+                )}
               </button>
             </div>
           </div>
