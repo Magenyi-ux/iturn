@@ -293,8 +293,9 @@ const App: React.FC = () => {
         <button
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           className="p-2 text-white/80 hover:text-white transition-colors"
+          aria-label={isSidebarOpen ? "Close menu" : "Open menu"}
         >
-          {isSidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          {isSidebarOpen ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
         </button>
       </header>
 
@@ -340,7 +341,7 @@ const App: React.FC = () => {
           <div className="p-8 border-t border-white/5 space-y-6">
             <div className="space-y-4" data-tour="themes">
               <p className="text-[9px] uppercase tracking-[0.3em] text-white/20 font-black flex items-center gap-2">
-                <Palette className="w-3 h-3" /> Royal Palettes
+                <Palette className="w-3 h-3" aria-hidden="true" /> Royal Palettes
               </p>
               <div className="flex gap-3">
                 {(['navy', 'emerald', 'crimson'] as const).map(t => (
@@ -353,6 +354,7 @@ const App: React.FC = () => {
                     style={{
                       backgroundColor: t === 'navy' ? '#0A1128' : t === 'emerald' ? '#064E3B' : '#7F1D1D'
                     }}
+                    aria-label={`Switch to ${t} theme`}
                   />
                 ))}
               </div>
@@ -552,8 +554,9 @@ const App: React.FC = () => {
         <button
           onClick={() => setIsSidebarOpen(true)}
           className="flex flex-col items-center gap-1.5 text-white/30"
+          aria-label="Open sidebar menu"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-5 h-5" aria-hidden="true" />
           <span className="text-[8px] font-black uppercase tracking-tighter">More</span>
         </button>
       </nav>
