@@ -7,7 +7,7 @@ interface AnalyticsProps {
 }
 
 const Analytics: React.FC<AnalyticsProps> = ({ state }) => {
-  const totalRevenue = state.orders.reduce((acc, o) => acc + o.price, 0);
+  const totalRevenue = state.orders.reduce((acc, o) => acc + o.totalPrice, 0);
   const activeProjects = state.orders.filter(o => o.status !== 'Delivered').length;
   
   const categoryStats = state.styleConcepts.reduce((acc: Record<string, number>, curr) => {
