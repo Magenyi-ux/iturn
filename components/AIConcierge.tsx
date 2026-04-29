@@ -4,6 +4,7 @@ import { Sparkles, X, MessageSquare, Send, Crown, Bot } from 'lucide-react';
 
 const AIConcierge: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
   const [messages, setMessages] = useState<{ role: 'user' | 'ai', text: string }[]>([
     { role: 'ai', text: "Greetings, Master Tailor. I am your Imperial Concierge. How may I assist your craft today?" }
   ]);
@@ -13,13 +14,15 @@ const AIConcierge: React.FC = () => {
     if (!input.trim()) return;
     setMessages([...messages, { role: 'user', text: input }]);
     setInput('');
+    setIsTyping(true);
     // Simulate AI response
     setTimeout(() => {
       setMessages(prev => [...prev, {
         role: 'ai',
         text: "An excellent inquiry. For such a silhouette, I recommend a structured silk-wool blend with a high thread count to maintain the royal drape."
       }]);
-    }, 1000);
+      setIsTyping(false);
+    }, 1500);
   };
 
   return (
@@ -27,10 +30,11 @@ const AIConcierge: React.FC = () => {
       {/* Floating Button */}
       <button
         onClick={() => setIsOpen(true)}
+        aria-label="Open Imperial Concierge"
         className="fixed bottom-24 lg:bottom-10 right-6 lg:right-10 w-16 h-16 bg-[var(--color-primary)] text-white rounded-full flex items-center justify-center shadow-[0_20px_50px_rgba(0,0,0,0.3)] hover:scale-110 active:scale-95 transition-all z-50 group"
       >
-        <div className="absolute inset-0 bg-[var(--color-secondary)] rounded-full animate-ping opacity-20 group-hover:opacity-40" />
-        <Crown className="w-8 h-8 text-[var(--color-secondary)] relative z-10" />
+        <div className="absolute inset-0 bg-[var(--color-secondary)] rounded-full animate-ping opacity-20 group-hover:opacity-40" aria-hidden="true" />
+        <Crown className="w-8 h-8 text-[var(--color-secondary)] relative z-10" aria-hidden="true" />
       </button>
 
       {/* Concierge Panel */}
@@ -40,15 +44,19 @@ const AIConcierge: React.FC = () => {
           <div className="p-8 bg-[var(--color-primary)] text-white flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center">
-                <Bot className="w-6 h-6 text-[var(--color-secondary)]" />
+                <Bot className="w-6 h-6 text-[var(--color-secondary)]" aria-hidden="true" />
               </div>
               <div>
                 <h3 className="font-serif font-bold text-lg">Imperial Concierge</h3>
                 <p className="text-[8px] font-black uppercase tracking-[0.3em] text-[var(--color-secondary)]">Online & Attentive</p>
               </div>
             </div>
-            <button onClick={() => setIsOpen(false)} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-              <X className="w-5 h-5" />
+            <button
+              onClick={() => setIsOpen(false)}
+              aria-label="Close Concierge"
+              className="p-2 hover:bg-white/10 rounded-full transition-colors"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
 
@@ -66,12 +74,22 @@ const AIConcierge: React.FC = () => {
                 </div>
               </div>
             ))}
+            {isTyping && (
+              <div className="flex justify-start">
+                <div className="bg-[var(--color-background)] text-[var(--color-primary)]/40 p-5 rounded-3xl rounded-tl-none border border-[var(--color-primary)]/5 text-xs font-serif italic animate-pulse flex items-center gap-2">
+                  <Sparkles className="w-3 h-3" />
+                  The oracle is contemplating...
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Input */}
           <div className="p-6 border-t border-[var(--color-primary)]/5 bg-[var(--color-background)]/50">
             <div className="relative">
+              <label htmlFor="concierge-input" className="sr-only">Consult the oracle</label>
               <input
+                id="concierge-input"
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -81,9 +99,10 @@ const AIConcierge: React.FC = () => {
               />
               <button
                 onClick={handleSend}
+                aria-label="Send message"
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-3 bg-[var(--color-primary)] text-white rounded-xl hover:bg-[var(--color-accent)] transition-all shadow-lg"
               >
-                <Send className="w-4 h-4 text-[var(--color-secondary)]" />
+                <Send className="w-4 h-4 text-[var(--color-secondary)]" aria-hidden="true" />
               </button>
             </div>
           </div>

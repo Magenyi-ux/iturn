@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Order, Client, StyleConcept } from '../types';
-import { ChevronRight, Clock, DollarSign, ExternalLink } from 'lucide-react';
+import { ChevronRight, Clock, DollarSign, ExternalLink, Briefcase } from 'lucide-react';
 
 interface WorkroomProps {
   orders: Order[];
@@ -108,7 +108,7 @@ const Workroom: React.FC<WorkroomProps> = ({ orders, clients, concepts, onUpdate
             {orders.filter(o => o.status === status).length === 0 && (
               <div className="py-20 text-center space-y-4 opacity-20 grayscale">
                  <div className="w-16 h-16 bg-[var(--color-primary)]/10 rounded-full flex items-center justify-center mx-auto">
-                    <Briefcase className="w-8 h-8 text-[var(--color-primary)]" />
+                    <Clock className="w-8 h-8 text-[var(--color-primary)]" />
                  </div>
                  <p className="text-[10px] font-black uppercase tracking-[0.4em]">No active orders</p>
               </div>

@@ -347,6 +347,7 @@ const App: React.FC = () => {
                   <button
                     key={t}
                     onClick={() => setTheme(t)}
+                    aria-label={`Switch to ${t} theme`}
                     className={`w-8 h-8 rounded-full border-2 transition-all ${
                       theme === t ? 'border-[var(--color-secondary)] scale-110' : 'border-transparent hover:scale-105'
                     }`}
