@@ -1,7 +1,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { GoogleGenAI, LiveServerMessage, Modality, Blob } from '@google/genai';
+import { LiveServerMessage, Modality, Blob } from '@google/genai';
 import { StyleConcept, Order } from '../types';
+import { getAI } from '../services/gemini';
 import { Mic, MicOff, PhoneOff, Video as VideoIcon, Zap, ShieldCheck, Activity, ChevronRight, Crown } from 'lucide-react';
 
 interface LiveWorkshopProps {
@@ -104,7 +105,7 @@ const LiveWorkshop: React.FC<LiveWorkshopProps> = ({ concepts, orders }) => {
     setIsConnecting(true);
 
     try {
-      const ai = new GoogleGenAI();
+      const ai = getAI();
       
       inputAudioCtx.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
       outputAudioCtx.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
