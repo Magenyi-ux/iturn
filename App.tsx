@@ -4,7 +4,7 @@ import { AppState, INITIAL_MEASUREMENTS, INITIAL_CHARACTERISTICS, Client, Fabric
 import { supabase } from './services/supabase';
 import { useTheme } from './components/ThemeProvider';
 import {
-  Users, Sparkles, Video, SwatchBook, Briefcase, Database,
+  Users, Sparkles, Video, Layers, Briefcase, Database,
   Bookmark, Camera, LogOut, Palette, Settings, Menu, X,
   Crown, ChevronRight, Home
 } from 'lucide-react';
@@ -235,7 +235,7 @@ const App: React.FC = () => {
     { id: 'vault', label: 'Vault', icon: Users },
     { id: 'inspiration', label: 'Inspire', icon: Sparkles },
     { id: 'live_workshop', label: 'Live', icon: Video },
-    { id: 'materials', label: 'Fabrics', icon: SwatchBook },
+    { id: 'materials', label: 'Fabrics', icon: Layers },
     { id: 'workroom', label: 'Orders', icon: Briefcase },
     { id: 'admin', label: 'Data', icon: Database },
     { id: 'archive', label: 'Saved', icon: Bookmark },
