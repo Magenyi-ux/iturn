@@ -236,7 +236,7 @@ const MaterialsLibrary: React.FC<MaterialsLibraryProps> = ({ fabrics, onAdd }) =
       {fabrics.length === 0 && !analyzing && (
         <div className="h-[60vh] border-2 border-dashed border-[var(--color-primary)]/10 rounded-[4rem] lg:rounded-[5rem] flex flex-col items-center justify-center text-center p-10 lg:p-20 space-y-8 group">
            <div className="w-24 h-24 bg-[var(--color-background)] rounded-full flex items-center justify-center text-[var(--color-primary)] group-hover:bg-[var(--color-primary)] group-hover:text-white transition-all duration-1000 shadow-inner">
-              <SwatchBook className="w-10 h-10" />
+              <Layers className="w-10 h-10" />
            </div>
            <div className="space-y-4">
               <h3 className="text-3xl font-serif font-bold text-[var(--color-primary)] tracking-tight">Archive Currently Empty</h3>
