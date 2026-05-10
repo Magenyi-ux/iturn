@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import { Sparkles, X, MessageSquare, Send, Crown, Bot } from 'lucide-react';
+import { sanitizePromptInput } from '../services/gemini';
 
 const AIConcierge: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -11,7 +12,8 @@ const AIConcierge: React.FC = () => {
 
   const handleSend = () => {
     if (!input.trim()) return;
-    setMessages([...messages, { role: 'user', text: input }]);
+    const sanitizedInput = sanitizePromptInput(input);
+    setMessages(prev => [...prev, { role: 'user', text: sanitizedInput }]);
     setInput('');
     // Simulate AI response
     setTimeout(() => {
